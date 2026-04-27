@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>აგენტი - ულევი ლოკაციები</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent: #38bdf8;
+            --spy-color: #ef4444;
+            --text: #f8fafc;
+            --success: #22c55e;
+        }
+
+        body {
+            font-family: 'Segoe UI', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+
+        h1 { color: var(--accent); margin-bottom: 0.5rem; font-size: 2.5rem; }
+        .subtitle { color: #94a3b8; margin-bottom: 2rem; font-size: 0.9rem; }
+        
+        .input-group { display: flex; gap: 10px; margin-bottom: 1rem; }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: white;
+            outline: none;
+        }
+
+        button {
+            background: var(--accent);
+            color: #0f172a;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover { opacity: 0.9; }
+        button:active { transform: scale(0.98); }
+
+        .player-list {
+            text-align: left;
+            margin: 1.5rem 0;
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 0;
+        }
+
+        .player-item {
+            background: #334155;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .role-card {
+            display: none;
+            padding: 3rem 1rem;
+            border: 3px solid var(--accent);
+            border-radius: 1.5rem;
+            margin: 2rem 0;
+            background: #0f172a;
+        }
+
+        .hidden { display: none; }
+        .spy-text { color: var(--spy-color); font-size: 1.8rem; font-weight: bold; text-transform: uppercase; }
+        .loc-text { color: var(--success); font-size: 1.8rem; font-weight: bold; }
+        
+        .counter { font-size: 0.8rem; color: #94a3b8; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="setup-screen">
+    <h1>🕵️ აგენტი</h1>
+    <p class="subtitle">სოციალური დედუქციის თამაში</p>
+    
+    <div class="input-group">
+        <input type="text" id="player-name" placeholder="მოთამაშის სახელი...">
+        <button onclick="addPlayer()">+</button>
+    </div>
+    
+    <div id="player-count" class="counter">მინიმუმ 3 მოთამაშე</div>
+    <ul id="player-list-ui" class="player-list"></ul>
+    
+    <button id="start-btn" class="hidden" onclick="startGame()" style="width: 100%; background: var(--success); font-size: 1.2rem; margin-top: 1rem;">თამაშის დაწყება 🚀</button>
+</div>
+
+<div class="container hidden" id="game-screen">
+    <h2 id="current-player-name" style="font-size: 1.5rem; color: #94a3b8;">-</h2>
+    <div id="role-box" class="role-card">
+        <p style="margin-bottom: 1rem; color: #64748b;">შენი როლი:</p>
+        <div id="role-value"></div>
+    </div>
+    <button id="action-btn" onclick="toggleRole()" style="width: 100%; padding: 20px; font-size: 1.1rem;">ნახვა 👁️</button>
+</div>
+
+<script>
+    const locations = [
+        // ქალაქი და ყოველდღიურობა
+        "სანაპირო", "საავადმყოფო", "სკოლა", "თეატრი", "ციხე", "ბანკი", "რესტორანი", "სასტუმრო", "კინოთეატრი", "ცირკი",
+        "პოლიცია", "სუპერმარკეტი", "მუზეუმი", "ბიბლიოთეკა", "უნივერსიტეტი", "სტომატოლოგი", "აფთიაქი", "სასამართლო",
+        "ღამის კლუბი", "ოპერა", "საკონცერტო დარბაზი", "ზოოპარკი", "პარკი", "სტადიონი", "ავტოსამრეცხაო", "ბენზინგასამართი სადგური",
+        "სავაჭრო ცენტრი", "სასაფლაო", "ეკლესია", "მეჩეთი", "სინაგოგა", "საქორწილო დარბაზი", "სპა სალონი", "სავარჯიშო დარბაზი",
+        "ფოსტა", "სასადილო", "ბარი", "კაზინო", "სასტუმროს მისაღები", "ბავშვთა გასართობი ცენტრი", "ტანსაცმლის მაღაზია",
+
+        // ტრანსპორტი
+        "თვითმფრინავი", "მატარებელი", "მეტრო", "ავტობუსი", "გემი", "წყალქვეშა ნავი", "საჰაერო ბურთი", "კოსმოსური ხომალდი",
+        "იახტა", "ვერტმფრენი", "კრუიზი", "ტაქსი", "სატვირთო მანქანა", "ველოსიპედების სადგომი", "ორთქლმავალი",
+
+        // ბუნება და თავგადასავალი
+        "ტყე", "უდაბნო", "მთის კურორტი", "აკვარიუმი", "სასრიალო მოედანი", "ჩანჩქერი", "კუნძული", "ჯუნგლები", "გამოქვაბული",
+        "ვულკანი", "ანტარქტიდა", "ფერმა", "ვენახი", "ბოტანიკური ბაღი", "სანადირო მეურნეობა", "ალპური ბანაკი", "პლანტაცია",
+
+        // ისტორიული და ფანტასტიკა
+        "ციხესიმაგრე", "კოსმოსური სადგური", "პირამიდები", "სამხედრო ბაზა", "ატომური სადგური", "ნავთობის პლატფორმა",
+        "ლაბორატორია", "ბუნკერი", "მთვარის ბაზა", "წყალქვეშა ქალაქი", "რაინდების ტურნირი", "ველური დასავლეთი", "მარსი",
+
+        // ქართული ადგილები
+        "თონე", "ღვინის მარანი", "გოგირდის აბანო", "ბაზრობა", "სამიკიტნო", "მთაწმინდის პარკი", "ბოტანიკური ბაღი", "სტალაგმიტების მღვიმე",
+        "დადიანების სასახლე", "სვეტიცხოველი", "რიყის პარკი", "ნარიყალა", "ვარძია", "ყაზბეგის მთა", "ბათუმის ბულვარი",
+
+        // პროფესიული და სამუშაო
+        "ოფისი", "მშენებლობა", "ქარხანა", "სტამბა", "ტელევიზიის სტუდია", "რადიოსადგური", "აეროპორტის საკონტროლო კოშკი",
+        "საპარიკმახერო", "სამკერვალო", "ავტო-სერვისი", "ხორცის კომბინატი", "პურის ქარხანა", "ლუდსახარში",
+
+        // დამატებითი
+        "ოლიმპიური სოფელი", "ლტოლვილთა ბანაკი", "სკაუტების ბანაკი", "ფსიქიატრიული საავადმყოფო", "სათამაშოების მაღაზია",
+        "ყვავილების მაღაზია", "ანტიკვარიატის მაღაზია", "იარაღის მაღაზია", "სასკოლო ექსკურსია", "კორპორაციული წვეულება",
+        "კარნავალი", "როკ ფესტივალი", "საფეხბურთო მატჩი", "ჩოგბურთის კორტი", "გოლფის მოედანი", "ჭადრაკის კლუბი"
+    ];
+
+    let players = [];
+    let roles = [];
+    let currentIndex = 0;
+    let showing = false;
+
+    function addPlayer() {
+        const input = document.getElementById('player-name');
+        const name = input.value.trim();
+        if (name) {
+            players.push(name);
+            updateList();
+            input.value = '';
+            input.focus();
+            if (players.length >= 3) {
+                document.getElementById('start-btn').classList.remove('hidden');
+                document.getElementById('player-count').innerText = `მოთამაშეები: ${players.length}`;
+            }
+        }
+    }
+
+    function updateList() {
+        const listUi = document.getElementById('player-list-ui');
+        listUi.innerHTML = players.map((p, i) => `
+            <li class="player-item">
+                ${p}
+                <span onclick="removePlayer(${i})" style="color:#ef4444; cursor:pointer; font-weight:bold;">✕</span>
+            </li>
+        `).join('');
+    }
+
+    function removePlayer(index) {
+        players.splice(index, 1);
+        updateList();
+        if (players.length < 3) {
+            document.getElementById('start-btn').classList.add('hidden');
+        }
+        document.getElementById('player-count').innerText = players.length < 3 ? "მინიმუმ 3 მოთამაშე" : `მოთამაშეები: ${players.length}`;
+    }
+
+    function startGame() {
+        const location = locations[Math.floor(Math.random() * locations.length)];
+        const spyIndex = Math.floor(Math.random() * players.length);
+        
+        roles = players.map((name, index) => ({
+            name: name,
+            role: index === spyIndex ? "შენ ხარ აგენტი! 🕵️" : location,
+            isSpy: index === spyIndex
+        }));
+
+        currentIndex = 0;
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        showTurn();
+    }
+
+    function showTurn() {
+        document.getElementById('current-player-name').innerText = `მორიგეა: ${players[currentIndex]}`;
+        document.getElementById('role-box').style.display = 'none';
+        document.getElementById('action-btn').innerText = "როლის ნახვა 👁️";
+        document.getElementById('action-btn').style.background = "var(--accent)";
+        showing = false;
+    }
+
+    function toggleRole() {
+        const roleBox = document.getElementById('role-box');
+        const roleValue = document.getElementById('role-value');
+        const btn = document.getElementById('action-btn');
+
+        if (!showing) {
+            roleValue.innerHTML = roles[currentIndex].isSpy ? 
+                `<span class="spy-text">${roles[currentIndex].role}</span>` : 
+                `ადგილი: <br><span class="loc-text">${roles[currentIndex].role}</span>`;
+            roleBox.style.display = 'block';
+            btn.innerText = "დამალვა და გადაცემა ❯";
+            btn.style.background = "#64748b";
+            showing = true;
+        } else {
+            currentIndex++;
+            if (currentIndex < players.length) {
+                showTurn();
+            } else {
+                finishDistribution();
+            }
+        }
+    }
+
+    function finishDistribution() {
+        document.getElementById('game-screen').innerHTML = `
+            <h1 style="color:var(--success)">თამაში დაიწყო!</h1>
+            <p style="font-size: 1.2rem; margin: 2rem 0;">დროა გამოავლინოთ აგენტი!</p>
+            <div style="background: #334155; padding: 1rem; border-radius: 1rem; text-align: left; font-size: 0.9rem;">
+                <p>💡 <b>წესები:</b></p>
+                <ul>
+                    <li>დაუსვით ერთმანეთს კითხვები ადგილმდებარეობაზე.</li>
+                    <li>აგენტმა უნდა გამოიცნოს ადგილი ან არ დაიწვას.</li>
+                    <li>მოთამაშეებმა უნდა იპოვონ აგენტი.</li>
+                </ul>
+            </div>
+            <button onclick="location.reload()" style="margin-top: 2rem; width: 100%;">ახალი თამაში 🔄</button>
+        `;
+    }
+</script>
+
+</body>
+</html>
